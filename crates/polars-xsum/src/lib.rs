@@ -44,7 +44,8 @@ fn thread_pool_size() -> usize {
 ///
 /// Fails if `__version__` or `thread_pool_size` cannot be added to the module.
 #[pymodule]
-fn _internal(m: &Bound<'_, PyModule>) -> PyResult<()> {
+#[pyo3(name = "_internal")]
+fn internal(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add_function(wrap_pyfunction!(thread_pool_size, m)?)?;
     Ok(())
