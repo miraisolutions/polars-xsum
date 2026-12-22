@@ -149,6 +149,28 @@ def bench_group_by(repeats: int) -> None:
     print()
 
 
+def bench_group_by_streaming(repeats: int) -> None:
+    """``group_by().agg()`` in the streaming engine."""
+    rng = np.random.default_rng(1)
+    n = 10**7
+    print(f"### `group_by(...).agg(...)` in the streaming engine, n = {n:.0e}\n")
+    print("| groups | keys | `pl.sum` | `xsum` | ratio |")
+    print("|---:|---|---:|---:|---:|")
+    for groups in (10, 1_000, 100_000, 1_000_000):
+        df = pl.DataFrame({"g": rng.integers(0, groups, n), "x": rng.normal(0.0, 1.0, n)})
+        for keys, frame in (("random", df), ("sorted", df.sort("g"))):
+            grouped = frame.lazy().group_by("g")
+            polars = partial(grouped.agg(pl.col("x").sum()).collect, engine="streaming")
+            t_polars = median_seconds(polars, repeats)
+            exact = partial(grouped.agg(xsum("x")).collect, engine="streaming")
+            t_xsum = median_seconds(exact, repeats)
+            print(
+                f"| {groups:,} | {keys} | {fmt_time(t_polars)} | {fmt_time(t_xsum)} "
+                f"| {t_xsum / t_polars:.1f}x |"
+            )
+    print()
+
+
 def bench_rolling(repeats: int) -> None:
     """``rolling_xsum`` against ``rolling_sum`` and ``xsum`` in a ``rolling`` context."""
     rng = np.random.default_rng(2)
@@ -240,6 +262,7 @@ def main() -> None:
     bench_nulls(args.repeats)
     bench_chunked(args.repeats)
     bench_group_by(args.repeats)
+    bench_group_by_streaming(args.repeats)
     bench_rolling(args.repeats)
     bench_rolling_by(args.repeats)
 

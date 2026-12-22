@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING, Literal
 
 import polars as pl
 import pytest
@@ -10,7 +11,27 @@ from polars.testing import assert_frame_equal
 
 from polars_xsum import xsum
 
-from oracle import expected_sum, same_float
+from oracle import expected_sum, float_bits, float_from_bits, same_float
+
+if TYPE_CHECKING:
+    from typing import TypeAlias
+
+    Engine: TypeAlias = Literal["in-memory", "streaming"]
+
+ENGINES = ["in-memory", "streaming"]
+
+# The values of one group each.
+GROUP_VALUES: list[list[float | None]] = [
+    [1e30, 1.0, -1e30, None],
+    [None, 0.1, None, 0.2, 0.3],
+    [None, None],
+    [-0.0, -0.0],
+    [1.0, math.nan, None],
+    [None, math.inf, 1.0],
+    [-math.inf, None, 1.0],
+    [math.inf, 1.0, -math.inf],
+    [math.inf, math.nan, -math.inf, None],
+]
 
 
 @pytest.fixture
@@ -130,3 +151,61 @@ def test_group_by_dynamic() -> None:
     out = df.group_by_dynamic("t", every="2i", period="4i").agg(xsum("x"))
     expected = [expected_sum(values[start : start + 4]) for start in out["t"].to_list()]
     assert all(map(same_float, out["x"].to_list(), expected))
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("dtype", [pl.Float32, pl.Float64])
+@pytest.mark.parametrize("shuffle", [False, True])
+@pytest.mark.parametrize(
+    ("copies", "repeats"),
+    [pytest.param(1, 5_000, id="few large groups"), pytest.param(2_000, 1, id="many small groups")],
+)
+def test_nulls_and_special_values_per_group(
+    engine: Engine,
+    dtype: type[pl.DataType],
+    shuffle: bool,  # noqa: FBT001
+    copies: int,
+    repeats: int,
+) -> None:
+    # Every entry of GROUP_VALUES, `repeats` times over, makes up `copies` groups.
+    kinds = [pl.Series(values, dtype=dtype).to_list() * repeats for values in GROUP_VALUES]
+    expected = [expected_sum(values, single=dtype == pl.Float32) for values in kinds]
+    rows = [(key, x) for key, values in enumerate(kinds * copies) for x in values]
+    df = pl.DataFrame(rows, schema={"g": pl.Int64, "x": dtype}, orient="row")
+    if shuffle:
+        df = df.sample(fraction=1.0, shuffle=True, seed=1)
+
+    summed = df.lazy().group_by("g").agg(xsum("x"), n=pl.len()).collect(engine=engine)
+    assert summed.schema["x"] == dtype
+    assert summed.height == len(kinds) * copies
+    for key, total, n in summed.iter_rows():
+        kind = key % len(kinds)
+        assert n == len(kinds[kind])
+        assert same_float(total, expected[kind]), f"{GROUP_VALUES[kind]}: {total!r}"
+
+    window = df.lazy().select("g", total=xsum("x").over("g")).collect(engine=engine)
+    assert window["g"].equals(df["g"])
+    for key, total in window.unique().iter_rows():
+        assert same_float(total, expected[key % len(kinds)])
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_nan_payload_per_group(engine: Engine) -> None:
+    n = 300_000
+    # The bit patterns of the NaNs. The first one is in a later batch of rows.
+    nans = {row: 0x7FF8_0000_0000_0000 + row for row in range(n // 2, n, 1000)}
+    values = [1.0] * n
+    for row, bits in nans.items():
+        values[row] = float_from_bits(bits)
+    lf = pl.LazyFrame({"g": [0] * n, "x": values})
+    first = nans[n // 2]
+    grouped = lf.group_by("g").agg(xsum("x")).collect(engine=engine)
+    assert float_bits(grouped["x"].item()) == first
+    assert float_bits(lf.select(xsum("x")).collect(engine=engine).item()) == first
+
+
+def test_lists_keep_the_row_order() -> None:
+    # With unordered lists, a streaming `over` copies the list of a group to each
+    # of its rows (Polars 1.40 to at least 2.2), which can exhaust the memory.
+    (lists,) = xsum("x").meta.pop()
+    assert lists.meta.eq(pl.col("x").implode())
