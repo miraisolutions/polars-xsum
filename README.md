@@ -15,7 +15,7 @@ so that they also work on PyPI; the docs build turns links to the docs site into
 once at the end. It does this using an independent Rust implementation of
 Radford M. Neal's *small and large superaccumulators*
 ([Neal 2015, arXiv:1505.05571](https://arxiv.org/abs/1505.05571)).
-Long columns are summed at memory bandwidth on all cores.
+Long columns are summed on all cores.
 
 ```python
 import polars as pl
@@ -88,8 +88,10 @@ pl.select(xsum(s)).item()  # 1.0
 `pl.col(...).rolling_sum(...)`: every window of `window_size` rows is summed exactly and rounded
 once, with the rules above. A single accumulator slides over the column, adding the value that
 enters the window and subtracting the one that leaves it. Both steps are exact, so the cost per
-row does not depend on the window size: ~1.7× the time of the inexact `rolling_sum`, more for
-windows approaching the column length (see
+row does not depend on the window size, except that windows approaching the column length cost more.
+For 10^6 to 10^7 rows, it mostly takes 10–20× the time of the inexact `rolling_sum` on Polars'
+streaming engine (the default of lazy queries), which computes `rolling_sum` in parallel, and ~2.2×
+on the in-memory engine (see
 [Benchmarks](https://miraisolutions.github.io/polars-xsum/BENCHMARKS.html)).
 
 `rolling_xsum_by(expr, by, window_size, *, min_samples=0, closed="right")` is the exact
@@ -97,7 +99,7 @@ counterpart of `pl.col(...).rolling_sum_by(...)`: with the default `closed="righ
 a row holds the rows whose key lies in `(key - window_size, key]`. The key is an integer column
 (`window_size="3i"`) or a `Date` or `Datetime` column, with a duration such as `"2d"`, `"1mo"` or
 a `timedelta`; calendar units and time zones follow `dt.offset_by`. The key need not be sorted. This is about as fast as the
-inexact `rolling_sum_by`, except for windows approaching the column length. The default
+inexact `rolling_sum_by` on both engines, except for windows approaching the column length. The default
 `min_samples=0` follows Polars 2 (Polars 1 defaults to 1).
 
 For one sum per row, prefer these two to `xsum` in `rolling(...)`, which gathers every window
@@ -105,8 +107,8 @@ first. `xsum` remains the choice for `group_by_dynamic(...)`, which gives one ro
 
 In `over(...)`, the windows of both functions stay within each group. Unlike `xsum`, which sums
 all groups in one plugin call, they are called once per group, so with many small groups the
-per-call overhead dominates: with 10^5 groups of 4 rows, they take about 2.5× the time of their
-inexact counterparts.
+per-call overhead dominates: with 10^5 groups of 4 rows, they take 2–5× the time of their inexact
+counterparts, on both engines.
 
 ## Threading
 
