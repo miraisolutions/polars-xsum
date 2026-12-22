@@ -66,6 +66,7 @@ workflow passes [actionlint](https://github.com/rhysd/actionlint) and
    `[X.Y.Z]: https://github.com/miraisolutions/polars-xsum/releases/tag/vX.Y.Z`. When a new
    `Unreleased` section is started later, define it as
    `[Unreleased]: https://github.com/miraisolutions/polars-xsum/compare/vX.Y.Z...HEAD`.
+   Set `version` and `date-released` in `CITATION.cff` to the same version and date.
    Commit these changes to `main`.
 2. Push a tag `vX.Y.Z` with the same version.
 

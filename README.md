@@ -187,6 +187,10 @@ Radford M. Neal, *Fast exact summation using small and large superaccumulators*,
 See [CONTRIBUTING.md](https://github.com/miraisolutions/polars-xsum/blob/main/CONTRIBUTING.md)
 for the development setup, tests, quality gates, continuous integration and the release process.
 
+## Citation
+
+See [CITATION.cff](CITATION.cff).
+
 ## License
 
 [MIT](https://github.com/miraisolutions/polars-xsum/blob/main/LICENSE)

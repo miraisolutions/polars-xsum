@@ -1,0 +1,39 @@
+# Keep `version` and `date-released` in sync with the latest release (see CONTRIBUTING.md).
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+type: software
+title: "polars-xsum: Exact, correctly rounded summation of floats for Polars"
+abstract: >-
+  A Polars expression plugin for the exact summation of floating-point columns, rounded only once
+  at the end. The result does not depend on the order of the values, on chunking or on the number
+  of threads. It is an independent Rust implementation of Radford M. Neal's small and large
+  superaccumulators.
+authors:
+  - family-names: Studer
+    given-names: Martin Remo
+    affiliation: Mirai Solutions GmbH
+    orcid: 'https://orcid.org/0009-0004-8250-7303'
+    email: martin.studer@mirai-solutions.com
+version: 0.1.0
+date-released: "2026-11-01"
+license: MIT
+repository-code: "https://github.com/miraisolutions/polars-xsum"
+url: "https://miraisolutions.github.io/polars-xsum/"
+repository-artifact: "https://pypi.org/project/polars-xsum/"
+keywords:
+  - polars
+  - plugin
+  - summation
+  - exact
+  - floating-point
+  - xsum
+references:
+  - type: article
+    title: "Fast exact summation using small and large superaccumulators"
+    authors:
+      - family-names: Neal
+        given-names: Radford M.
+    year: 2015
+    doi: 10.48550/arXiv.1505.05571
+    url: "https://arxiv.org/abs/1505.05571"
+    notes: "The algorithms implemented by this software."
