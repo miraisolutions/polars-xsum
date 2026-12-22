@@ -68,7 +68,7 @@ def bench_sizes(max_exp: int, repeats: int) -> None:
         )
         print(
             f"| 10^{exp} | {fmt_time(t_polars)} | {fmt_time(t_xsum)} | {fmt_time(t_numpy)} "
-            f"| {fsum} | {t_xsum / n * 1e9:.3f} | {8 * n / t_xsum / 1e9:.1f} |"
+            f"| {fsum} | {t_xsum / n * 1e9:.3f} | {8 * n / t_xsum / 1e9:.3g} |"
         )
     print()
 
@@ -197,6 +197,28 @@ def bench_rolling_by(repeats: int) -> None:
     print()
 
 
+def bench_rolling_by_over(repeats: int) -> None:
+    """``rolling_xsum_by`` in ``over()`` with many small groups: one plugin call per group."""
+    rng = np.random.default_rng(8)
+    groups, rows = 10**5, 4
+    n = groups * rows
+    lf = pl.LazyFrame(
+        {
+            "g": rng.permutation(np.repeat(np.arange(groups), rows)),
+            "t": np.arange(n),
+            "x": rng.normal(0.0, 1.0, n),
+        }
+    )
+    polars = pl.col("x").rolling_sum_by("t", "2i").over("g")
+    t_polars = median_seconds(lf.with_columns(s=polars).collect, repeats)
+    exact = rolling_xsum_by("x", "t", "2i").over("g")
+    t_xsum = median_seconds(lf.with_columns(s=exact).collect, repeats)
+    print(f"### Rolling sums in `over(...)`, {groups:,} random groups of {rows} rows\n")
+    print("| `rolling_sum_by(...).over(...)` | `rolling_xsum_by(...).over(...)` | ratio |")
+    print("|---:|---:|---:|")
+    print(f"| {fmt_time(t_polars)} | {fmt_time(t_xsum)} | {t_xsum / t_polars:.1f}x |\n")
+
+
 def accuracy() -> None:
     """Error of inexact methods on ill-conditioned data."""
     rng = np.random.default_rng(5)
@@ -249,6 +271,7 @@ def main() -> None:
     bench_group_by(args.repeats)
     bench_rolling(args.repeats)
     bench_rolling_by(args.repeats)
+    bench_rolling_by_over(args.repeats)
 
 
 if __name__ == "__main__":
