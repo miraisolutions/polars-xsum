@@ -115,7 +115,7 @@ def xsum(expr: IntoExprColumn) -> pl.Expr:
     # An exact sum would allow `implode(maintain_order=False)`, which makes a
     # streaming `group_by` faster. But a streaming `over` in Polars 1.40 to (at
     # least) 2.2 then copies the list of a group to each of its rows, which
-    # exhausts the memory for large groups. See TODO-polars-issues.md.
+    # exhausts the memory for large groups (pola-rs/polars#31762).
     return register_plugin_function(
         plugin_path=_PLUGIN_PATH,
         function_name="xsum_list",

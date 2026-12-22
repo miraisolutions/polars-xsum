@@ -206,6 +206,7 @@ def test_nan_payload_per_group(engine: Engine) -> None:
 
 def test_lists_keep_the_row_order() -> None:
     # With unordered lists, a streaming `over` copies the list of a group to each
-    # of its rows (Polars 1.40 to at least 2.2), which can exhaust the memory.
+    # of its rows (Polars 1.40 to at least 2.2), which can exhaust the memory
+    # (pola-rs/polars#31762).
     (lists,) = xsum("x").meta.pop()
     assert lists.meta.eq(pl.col("x").implode())
